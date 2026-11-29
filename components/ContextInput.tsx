@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { apiUrl } from '../lib/base-path';
+import { FOLLOW_UPS_UNAVAILABLE_MESSAGE, readFollowUps } from '../lib/follow-ups';
 
 interface ContextInputProps {
   question: string;
@@ -27,6 +28,7 @@ export function ContextInput({ question, value: _value, onChange }: ContextInput
   const [followUpQuestions, setFollowUpQuestions] = useState<string[]>([]);
   const [followUpAnswers, setFollowUpAnswers] = useState<Record<number, string>>({});
   const [isLoadingFollowUps, setIsLoadingFollowUps] = useState(false);
+  const [followUpMessage, setFollowUpMessage] = useState<string | null>(null);
 
   useEffect(() => {
     onChange(compileContext(situationText, followUpQuestions, followUpAnswers));
@@ -34,16 +36,18 @@ export function ContextInput({ question, value: _value, onChange }: ContextInput
 
   async function handleGenerateFollowUps() {
     setIsLoadingFollowUps(true);
+    setFollowUpMessage(null);
     try {
       const res = await fetch(apiUrl('/api/generate-follow-ups'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question }),
       });
-      const data = await res.json();
-      setFollowUpQuestions(data.questions || []);
+      const result = readFollowUps(res.ok, await res.json().catch(() => null));
+      setFollowUpQuestions(result.questions);
+      setFollowUpMessage(result.message);
     } catch {
-      // silently fail — follow-ups are optional
+      setFollowUpMessage(FOLLOW_UPS_UNAVAILABLE_MESSAGE);
     } finally {
       setIsLoadingFollowUps(false);
     }
@@ -78,14 +82,19 @@ export function ContextInput({ question, value: _value, onChange }: ContextInput
           </p>
 
           {followUpQuestions.length === 0 ? (
-            <button
-              type="button"
-              onClick={handleGenerateFollowUps}
-              disabled={isLoadingFollowUps}
-              className="btn-secondary w-full"
-            >
-              {isLoadingFollowUps ? 'Reading Your Question' : 'Generate Follow-Up Questions'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleGenerateFollowUps}
+                disabled={isLoadingFollowUps}
+                className="btn-secondary w-full"
+              >
+                {isLoadingFollowUps ? 'Reading Your Question' : 'Generate Follow-Up Questions'}
+              </button>
+              <p className="label" role="status" style={{ marginTop: followUpMessage ? 8 : 0 }}>
+                {followUpMessage}
+              </p>
+            </>
           ) : (
             <div className="space-y-4">
               {followUpQuestions.map((q, i) => (
