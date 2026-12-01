@@ -7,6 +7,7 @@ import { POST as generateCardReading } from '../app/api/generate-card-reading/ro
 import { POST as generateFollowUps } from '../app/api/generate-follow-ups/route.ts';
 import { POST as generateReading } from '../app/api/generate-reading/route.ts';
 import { POST as generateSynthesis } from '../app/api/generate-synthesis/route.ts';
+import { BODY_TOO_LARGE_MESSAGE, MAX_TEXT_BODY_BYTES } from './request-body.ts';
 import { setReadingQuotaForTests } from './rate-limit.ts';
 import { createMemoryQuota, MAX_IMAGE_CALLS_PER_READING, SPEND_CAP_MESSAGE } from './rate-limit-shared.ts';
 import { setSpendRedisForTests, type RedisEval } from './spend.ts';
@@ -118,6 +119,37 @@ describe('paid routes', () => {
     );
     assert.equal(bypass.status, 429);
     assert.equal(fetches, 2);
+  });
+
+  it('turns away an oversized text request before quota, spend or Together', async () => {
+    const quota = createMemoryQuota({ perIpPerHour: 1, perIpPerDay: 5, globalPerDay: 20 });
+    setReadingQuotaForTests(quota);
+    let reservations = 0;
+    setSpendRedisForTests(async () => {
+      reservations += 1;
+      return [1, 0];
+    });
+    process.env.TOGETHER_API_KEY = 'test-key';
+
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      throw new Error('Together should not be called');
+    };
+
+    const huge = 'x'.repeat(MAX_TEXT_BODY_BYTES);
+    const textPosts = [generateCardReading, generateFollowUps, generateReading, generateSynthesis];
+    for (const [index, post] of textPosts.entries()) {
+      const response = await post(
+        request('203.0.113.70', `huge-reading-${index}`, { question: huge, userContext: huge }),
+      );
+      assert.equal(response.status, 413, `route ${index}`);
+      assert.equal((await response.json()).message, BODY_TOO_LARGE_MESSAGE);
+    }
+    assert.equal(fetches, 0);
+    assert.equal(reservations, 0);
+    const after = await quota.consume('203.0.113.70', 'huge-reading-next');
+    assert.equal(after.ok, true, 'oversized requests must not use up the hourly limit');
   });
 
   it('describes the person when Kontext refuses the reference photo', async () => {
