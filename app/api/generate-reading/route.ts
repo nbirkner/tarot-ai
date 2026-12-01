@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { GenerateReadingRequest } from '../../../lib/types';
 import { readingLimitResponse } from '../../../lib/reading-quota';
+import { readTextBody } from '../../../lib/request-body';
 import { paidChat } from '../../../lib/together-call';
 import { CARD_READING_MAX_TOKENS } from '../../../lib/together';
 
@@ -57,6 +58,9 @@ function getDominantSuit(cards: Array<{ name: string }>): string {
 }
 
 export async function POST(req: NextRequest) {
+  const read = await readTextBody(req);
+  if (!read.ok) return read.response;
+
   const limited = await readingLimitResponse(req);
   if (limited) return limited;
 
@@ -66,7 +70,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json() as GenerateReadingRequest;
+    const body = read.body as GenerateReadingRequest;
     const { userContext } = body;
 
     const userPrompt = `Generate a deeply personal tarot reading.

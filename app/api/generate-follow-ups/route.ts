@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readingLimitResponse } from '../../../lib/reading-quota';
+import { readTextBody } from '../../../lib/request-body';
 import { paidChat } from '../../../lib/together-call';
 import { FOLLOWUP_MAX_TOKENS } from '../../../lib/together';
 
 export async function POST(req: NextRequest) {
+  const read = await readTextBody(req);
+  if (!read.ok) return read.response;
+
   const limited = await readingLimitResponse(req);
   if (limited) return limited;
 
   try {
-    const { question } = await req.json();
+    const { question } = read.body as { question?: string };
     if (!question?.trim()) {
       return NextResponse.json({ questions: [] });
     }
