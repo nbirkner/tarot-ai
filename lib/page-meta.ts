@@ -10,6 +10,12 @@ export const OG_IMAGE = {
   alt: 'tarotai on ember orange. Your future called. It has notes.',
 };
 
+export const HOME_OPEN_GRAPH = {
+  title: 'Tarot AI',
+  description: 'Your future called. It has notes. Not a prediction. A prompt.',
+  images: [OG_IMAGE],
+};
+
 /**
  * Every host that serves this app (the nikibirkner.com mount, the root of the
  * Vercel deployment, previews) names www.nikibirkner.com/tarot-ai as canonical.
@@ -36,3 +42,9 @@ export function pageMetadata({ title, description, path, index = true }: PageMet
     ...(index ? {} : { robots: { index: false, follow: true } }),
   };
 }
+
+/** The home page adds its own og:url; every other field matches the layout's share card. */
+export const homeMetadata: Metadata = {
+  alternates: { canonical: canonicalUrl('/') },
+  openGraph: { ...HOME_OPEN_GRAPH, url: canonicalUrl('/') },
+};

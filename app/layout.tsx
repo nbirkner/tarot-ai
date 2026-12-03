@@ -4,7 +4,7 @@ import { Navigation } from '../components/Navigation';
 import { SiteFooter } from '../components/SiteFooter';
 import { BasePathProvider } from '../components/BasePath';
 import { BASE_PATH } from '../lib/base-path';
-import { OG_IMAGE } from '../lib/page-meta';
+import { HOME_OPEN_GRAPH, OG_IMAGE } from '../lib/page-meta';
 import { headers } from 'next/headers';
 import './globals.css';
 
@@ -30,11 +30,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.nikibirkner.com'),
   title: { default: 'Tarot AI', template: '%s · Tarot AI' },
   description,
-  openGraph: {
-    title: 'Tarot AI',
-    description: 'Your future called. It has notes. Not a prediction. A prompt.',
-    images: [OG_IMAGE],
-  },
+  openGraph: HOME_OPEN_GRAPH,
   twitter: {
     card: 'summary_large_image',
     title: 'Tarot AI',

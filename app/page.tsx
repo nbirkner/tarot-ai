@@ -1,11 +1,8 @@
-import type { Metadata } from 'next';
 import { AppLink } from '../components/BasePath';
 import { GeometricFace } from '../components/GeometricFace';
-import { canonicalUrl } from '../lib/page-meta';
+import { homeMetadata } from '../lib/page-meta';
 
-export const metadata: Metadata = {
-  alternates: { canonical: canonicalUrl('/') },
-};
+export const metadata = homeMetadata;
 
 const SAMPLE = [
   { name: 'The Star', position: 'Past', variant: 0 as const },
