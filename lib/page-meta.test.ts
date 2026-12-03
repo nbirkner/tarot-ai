@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { OG_IMAGE, canonicalUrl, pageMetadata } from './page-meta.ts';
+import { HOME_OPEN_GRAPH, OG_IMAGE, canonicalUrl, homeMetadata, pageMetadata } from './page-meta.ts';
 
 describe('page metadata', () => {
   it('points every page at the www.nikibirkner.com/tarot-ai address', () => {
@@ -19,5 +19,9 @@ describe('page metadata', () => {
   it('marks a device-only page noindex', () => {
     const meta = pageMetadata({ title: 'Reading History', description: 'd', path: '/history', index: false });
     assert.deepEqual(meta.robots, { index: false, follow: true });
+  });
+
+  it('gives the home page an og:url without dropping the layout share card', () => {
+    assert.deepEqual(homeMetadata.openGraph, { ...HOME_OPEN_GRAPH, url: 'https://www.nikibirkner.com/tarot-ai' });
   });
 });
