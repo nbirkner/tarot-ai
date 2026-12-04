@@ -44,7 +44,10 @@ export type PortraitResult =
  * A failure here means "draw the card without a likeness", not "stop the reading",
  * unless the spend cap or the limit store refused the call.
  */
-export async function describePortrait(photoDataUri: string): Promise<PortraitResult> {
+export async function describePortrait(
+  photoDataUri: string,
+  signal?: AbortSignal,
+): Promise<PortraitResult> {
   if (!process.env.TOGETHER_API_KEY) return { ok: true, description: null };
   if (!photoDataUri.startsWith('data:image/') || photoDataUri.length > 2_000_000) {
     return { ok: true, description: null };
@@ -62,6 +65,7 @@ export async function describePortrait(photoDataUri: string): Promise<PortraitRe
         'Content-Type': 'application/json',
         'User-Agent': 'tarot-ai',
       },
+      signal,
       body: JSON.stringify({
         model: PORTRAIT_MODEL,
         messages: [

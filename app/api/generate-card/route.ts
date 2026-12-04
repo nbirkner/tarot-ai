@@ -32,6 +32,7 @@ import {
   togetherRequestIsBlocked,
   type TogetherFailure,
 } from '../../../lib/together';
+import { togetherDeadline } from '../../../lib/together-deadline';
 
 export const maxDuration = 60;
 
@@ -39,11 +40,10 @@ type ImageResult =
   | { ok: true; imageUrl: string }
   | { ok: false; failure: TogetherFailure };
 
-async function requestImage(
-  prompt: string,
-  options?: { referenceImage?: string; fallback?: boolean },
-): Promise<ImageResult> {
-  const model = options?.fallback ? IMAGE_FALLBACK_MODEL : IMAGE_MODEL;
+type ImageOptions = { signal: AbortSignal; referenceImage?: string; fallback?: boolean };
+
+async function requestImage(prompt: string, options: ImageOptions): Promise<ImageResult> {
+  const model = options.fallback ? IMAGE_FALLBACK_MODEL : IMAGE_MODEL;
   const response = await fetch('https://api.together.xyz/v1/images/generations', {
     method: 'POST',
     headers: {
@@ -51,10 +51,11 @@ async function requestImage(
       'Content-Type': 'application/json',
       'User-Agent': 'tarot-ai',
     },
+    signal: options.signal,
     body: JSON.stringify(
-      options?.fallback
+      options.fallback
         ? fallbackImageRequestBody(prompt)
-        : imageRequestBody(prompt, options?.referenceImage),
+        : imageRequestBody(prompt, options.referenceImage),
     ),
   });
 
@@ -87,13 +88,10 @@ type PaidImage =
   | { ok: false; response: NextResponse }
   | { ok: false; failure: TogetherFailure };
 
-async function paidImage(
-  prompt: string,
-  options?: { referenceImage?: string; fallback?: boolean },
-): Promise<PaidImage> {
-  const price = options?.fallback
+async function paidImage(prompt: string, options: ImageOptions): Promise<PaidImage> {
+  const price = options.fallback
     ? IMAGE_FALLBACK_PRICE_MICRODOLLARS
-    : options?.referenceImage
+    : options.referenceImage
       ? IMAGE_REFERENCE_PRICE_MICRODOLLARS
       : IMAGE_PRICE_MICRODOLLARS;
   const spend = await takeSpend(price);
@@ -132,6 +130,7 @@ function imageFailureResponse(failure: TogetherFailure) {
 export async function POST(req: NextRequest) {
   const limited = await readingLimitResponse(req, 'image');
   if (limited) return limited;
+  const signal = togetherDeadline('card');
 
   try {
     const body: GenerateCardRequest = await req.json();
@@ -185,7 +184,7 @@ export async function POST(req: NextRequest) {
       const modelFallback = async () => {
         const again = await readingLimitResponse(req, 'image');
         if (again) return again;
-        const retry = await paidImage(plainPrompt, { fallback: true });
+        const retry = await paidImage(plainPrompt, { signal, fallback: true });
         if (!retry.ok) {
           if ('response' in retry) return retry.response;
           return imageFailureResponse(retry.failure);
@@ -206,7 +205,7 @@ export async function POST(req: NextRequest) {
         try {
           const withPhoto = await paidImage(
             `${photoPrompt} The robed figures share the face and coloring in the reference photo.`,
-            { referenceImage: userPhotoBase64 },
+            { signal, referenceImage: userPhotoBase64 },
           );
           if (withPhoto.ok) return saved(withPhoto.imageUrl);
           if ('response' in withPhoto) return withPhoto.response;
@@ -233,7 +232,7 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        const described = await describePortrait(userPhotoBase64);
+        const described = await describePortrait(userPhotoBase64, signal);
         if (!described.ok) return described.response;
         if (described.description) portrait = described.description;
       }
@@ -246,6 +245,7 @@ export async function POST(req: NextRequest) {
               portrait,
             })
           : plainPrompt,
+        { signal },
       );
       if (!drawn.ok) {
         if ('response' in drawn) return drawn.response;
@@ -267,6 +267,9 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     console.error('generate-card error:', err instanceof Error ? err.name : 'Error');
+    if (signal.aborted) {
+      return NextResponse.json({ error: 'Image generation timed out' }, { status: 504 });
+    }
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
