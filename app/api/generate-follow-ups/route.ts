@@ -3,6 +3,7 @@ import { readingLimitResponse } from '../../../lib/reading-quota';
 import { readTextBody } from '../../../lib/request-body';
 import { paidChat } from '../../../lib/together-call';
 import { FOLLOWUP_MAX_TOKENS } from '../../../lib/together';
+import { togetherDeadline } from '../../../lib/together-deadline';
 
 export async function POST(req: NextRequest) {
   const read = await readTextBody(req);
@@ -40,6 +41,7 @@ Rules:
       maxTokens: FOLLOWUP_MAX_TOKENS,
       stream: false,
       scope: 'generate-follow-ups',
+      signal: togetherDeadline('followUps'),
     });
 
     if (!result.ok) {
